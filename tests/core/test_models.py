@@ -57,6 +57,7 @@ class TestWebserviceJob:
             publish="/",
             filelog=False,
             mount=MountOption.ALL,
+            memory="0.062Gi",
         )
 
         gotten_continuous_job = my_job.to_continuous_job()
@@ -75,6 +76,7 @@ class TestWebserviceJob:
             publish="/",
             filelog=False,
             mount=MountOption.ALL,
+            memory="0.062Gi",
         )
 
         gotten_continuous_job = my_job.to_continuous_job()
