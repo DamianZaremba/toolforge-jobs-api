@@ -9,6 +9,7 @@ releases:
     values:
       - replicas: 1
         webservice:
+          public_domain: "local"
           debug: true
           image:
             name: toolsbeta-harbor.wmcloud.org/toolforge/jobs-api
