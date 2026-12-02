@@ -61,6 +61,7 @@ JOBNAME_PATTERN = re.compile(
 JOBNAME_MAX_LENGTH = 52
 
 JOB_DEFAULT_MEMORY = "512Mi"
+WEBSERVICE_DEFAULT_MEMORY = "64Mi"
 # This is set to more or less the mean usage in the cluster
 JOB_DEFAULT_CPU = "100m"
 JOB_DEFAULT_REPLICAS = 1
@@ -348,6 +349,7 @@ class WebserviceJob(CommonOptions, BaseModel):
     job_name: str = "webservice"
     port: Annotated[int, Field(ge=1, le=65535)] = 8000
     replicas: int = Field(default=JOB_DEFAULT_REPLICAS, ge=0)
+    memory: str = parse_and_format_mem(JOB_DEFAULT_MEMORY)
     health_check: ScriptHealthCheck | HttpHealthCheck | None = Field(
         default=None,
         discriminator="health_check_type",
@@ -385,7 +387,9 @@ class WebserviceJob(CommonOptions, BaseModel):
         resolved_job = super().get_resolved_job()
 
         if "memory" not in self.model_fields_set:
-            memory = self.image.webservice_defaults.get("memory")
+            memory = self.image.webservice_defaults.get(
+                "memory", WEBSERVICE_DEFAULT_MEMORY
+            )
             if memory:
                 resolved_job.memory = memory
 
