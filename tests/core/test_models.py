@@ -57,13 +57,14 @@ class TestWebserviceJob:
             publish="/",
             filelog=False,
             mount=MountOption.ALL,
-            memory="0.062Gi",
         )
 
         gotten_continuous_job = my_job.to_continuous_job()
         assert gotten_continuous_job.model_dump(
             exclude_unset=True
         ) == expected_continuous_job.model_dump(exclude_unset=True)
+        assert gotten_continuous_job._default_memory == "64Mi"
+        assert "_default_memory" not in gotten_continuous_job.model_dump()
 
     def test_to_continuous_job_returns_expected_value_when_including_unset(
         self,
@@ -76,7 +77,6 @@ class TestWebserviceJob:
             publish="/",
             filelog=False,
             mount=MountOption.ALL,
-            memory="0.062Gi",
         )
 
         gotten_continuous_job = my_job.to_continuous_job()

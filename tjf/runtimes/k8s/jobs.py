@@ -315,11 +315,15 @@ def _generate_container_resources(
 ) -> dict[str, Any]:
     container_resources: dict[str, Any] = {"requests": {}, "limits": {}}
 
-    dec_mem = parse_quantity(job.memory)
-    if dec_mem <= parse_quantity(JOB_DEFAULT_MEMORY):
+    decimal_memory = parse_quantity(job.memory)
+    # Only continuous jobs have a default memory, and webservices change it.
+    default_memory = getattr(job, "_default_memory", None)
+    if default_memory and "memory" not in job.model_fields_set:
+        container_resources["requests"]["memory"] = default_memory
+    elif decimal_memory <= parse_quantity(JOB_DEFAULT_MEMORY):
         container_resources["requests"]["memory"] = job.memory
     else:
-        container_resources["requests"]["memory"] = str(dec_mem / 2)
+        container_resources["requests"]["memory"] = str(decimal_memory / 2)
     container_resources["limits"]["memory"] = job.memory
 
     dec_cpu = parse_quantity(job.cpu)

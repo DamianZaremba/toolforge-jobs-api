@@ -28,6 +28,7 @@ from pydantic import (
     AwareDatetime,
     ConfigDict,
     Field,
+    PrivateAttr,
     StringConstraints,
     field_validator,
     model_validator,
@@ -323,6 +324,11 @@ class ContinuousJob(FileLoggingOptions, CommonOptions):
         discriminator="health_check_type",
     )
     status: ContinuousJobStatus = ContinuousJobStatus()
+    # Private attribute, pydantic does not validate or serialize it.
+    # The runtime requests this memory when the job does not set the memory.
+    # Configurable so webservices (and potentially other new job types)
+    # can tweak it
+    _default_memory: str = PrivateAttr(default=JOB_DEFAULT_MEMORY)
 
     @model_validator(mode="after")
     def validate_continuous_job(self) -> Self:
@@ -349,7 +355,6 @@ class WebserviceJob(CommonOptions, BaseModel):
     job_name: str = "webservice"
     port: Annotated[int, Field(ge=1, le=65535)] = 8000
     replicas: int = Field(default=JOB_DEFAULT_REPLICAS, ge=0)
-    memory: str = parse_and_format_mem(JOB_DEFAULT_MEMORY)
     health_check: ScriptHealthCheck | HttpHealthCheck | None = Field(
         default=None,
         discriminator="health_check_type",
@@ -387,9 +392,7 @@ class WebserviceJob(CommonOptions, BaseModel):
         resolved_job = super().get_resolved_job()
 
         if "memory" not in self.model_fields_set:
-            memory = self.image.webservice_defaults.get(
-                "memory", WEBSERVICE_DEFAULT_MEMORY
-            )
+            memory = self.image.webservice_defaults.get("memory")
             if memory:
                 resolved_job.memory = memory
 
@@ -424,7 +427,9 @@ class WebserviceJob(CommonOptions, BaseModel):
             "port": resolved_job.port,
             "filelog": False,
         }
-        return ContinuousJob.model_validate(continuous_job_params)
+        continuous_job = ContinuousJob.model_validate(continuous_job_params)
+        continuous_job._default_memory = WEBSERVICE_DEFAULT_MEMORY
+        return continuous_job
 
 
 AnyJob = OneOffJob | ContinuousJob | ScheduledJob | WebserviceJob
