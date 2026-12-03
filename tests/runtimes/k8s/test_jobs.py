@@ -17,10 +17,13 @@ from tests.helpers.fake_k8s import (
     get_fake_http_route,
     get_one_off_job_fixture_as_job,
 )
+from tests.helpers.fakes import get_dummy_webservice_job
 from tests.utils import cases, patch_spec
 from tjf.core.cron import CronExpression
 from tjf.core.images import Image, ImageType
 from tjf.core.models import (
+    JOB_DEFAULT_MEMORY,
+    WEBSERVICE_DEFAULT_MEMORY,
     EmailOption,
     HealthCheckType,
     HttpHealthCheck,
@@ -373,6 +376,24 @@ class TestGetJobForK8s:
                 ],
             ],
             [
+                "Test memory request is the memory limit by default",
+                [
+                    {},
+                    lambda k8s_obj: (
+                        parse_quantity(
+                            k8s_obj["spec"]["template"]["spec"]["containers"][0][
+                                "resources"
+                            ]["requests"]["memory"]
+                        )
+                        == parse_quantity(
+                            k8s_obj["spec"]["template"]["spec"]["containers"][0][
+                                "resources"
+                            ]["limits"]["memory"]
+                        )
+                    ),
+                ],
+            ],
+            [
                 "Test filelog true",
                 [
                     {
@@ -661,3 +682,62 @@ class TestGetJobForK8s:
             gotten_k8s_obj = jobs.get_job_for_k8s(job=my_job, default_cpu_limit="1000m")
 
             assert match(gotten_k8s_obj)
+
+        def test_continuous_job_uses_default_memory_request_and_limit(
+            self, monkeypatch: MonkeyPatch
+        ):
+            my_job = get_continuous_job_fixture_as_job(add_status=False)
+            monkeypatch.setattr(
+                jobs, "_get_tool_account_uid", lambda *args, **kwargs: "12345"
+            )
+
+            gotten_k8s_obj = jobs.get_job_for_k8s(job=my_job, default_cpu_limit="1000m")
+
+            resources = gotten_k8s_obj["spec"]["template"]["spec"]["containers"][0][
+                "resources"
+            ]
+            assert parse_quantity(resources["requests"]["memory"]) == parse_quantity(
+                JOB_DEFAULT_MEMORY
+            )
+            assert parse_quantity(resources["limits"]["memory"]) == parse_quantity(
+                JOB_DEFAULT_MEMORY
+            )
+
+        def test_webservice_job_uses_webservice_memory_request_and_default_limit(
+            self, monkeypatch: MonkeyPatch
+        ):
+            # Core resolves the job before it sends it to the runtime.
+            my_job = get_dummy_webservice_job().to_continuous_job().get_resolved_job()
+            monkeypatch.setattr(
+                jobs, "_get_tool_account_uid", lambda *args, **kwargs: "12345"
+            )
+
+            gotten_k8s_obj = jobs.get_job_for_k8s(job=my_job, default_cpu_limit="1000m")
+
+            resources = gotten_k8s_obj["spec"]["template"]["spec"]["containers"][0][
+                "resources"
+            ]
+            assert parse_quantity(resources["requests"]["memory"]) == parse_quantity(
+                WEBSERVICE_DEFAULT_MEMORY
+            )
+            assert parse_quantity(resources["limits"]["memory"]) == parse_quantity(
+                JOB_DEFAULT_MEMORY
+            )
+
+        def test_ignores_default_memory_when_memory_is_set(
+            self, monkeypatch: MonkeyPatch
+        ):
+            my_job = get_continuous_job_fixture_as_job(add_status=False, memory="1Gi")
+            my_job._default_memory = "64Mi"
+            monkeypatch.setattr(
+                jobs, "_get_tool_account_uid", lambda *args, **kwargs: "12345"
+            )
+
+            gotten_k8s_obj = jobs.get_job_for_k8s(job=my_job, default_cpu_limit="1000m")
+
+            resources = gotten_k8s_obj["spec"]["template"]["spec"]["containers"][0][
+                "resources"
+            ]
+            assert parse_quantity(resources["requests"]["memory"]) == parse_quantity(
+                "512Mi"
+            )
